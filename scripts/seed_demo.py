@@ -109,6 +109,8 @@ def main():
             "seq": seq,
             "content": text,
             "sent_ms": sent,
+            # 补录标记：这条不是实时链路上发出来的，统计落地时延时要跳过
+            "seeded": True,
         })
 
     # 直接压入归档队列，由后台线程批量落库（顺便验证归档路径）

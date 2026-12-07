@@ -86,10 +86,16 @@ class PersistService:
                 rows,
             )
             inserted = cur.rowcount
-        # 记录「发送 -> 落库」时延，供 N3 统计
+        # 记录「发送 -> 落库」时延，供 N3 统计。
+        # 只统计真实发送：造数脚本的补录消息（sent_ms 在过去、带 seeded 标记）不是实时链路的样本，
+        # 混进来会把 P95 拉成几十秒甚至几小时，统计就失真了。
         now_ms = int(time.time() * 1000)
         for m in messages:
-            self._last_lag_ms.append(now_ms - int(m["sent_ms"]))
+            if m.get("seeded"):
+                continue
+            lag = now_ms - int(m["sent_ms"])
+            if 0 <= lag <= 60_000:
+                self._last_lag_ms.append(lag)
         if len(self._last_lag_ms) > 2000:
             del self._last_lag_ms[:1000]
         _ = time.time() - t0

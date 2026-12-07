@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}聊天室 · {{ nickname }}{% endblock %}
+{% block body_class %}page-room{% endblock %}
+
+{% block content %}
+<div class="app" data-nick="{{ nickname }}" data-max-len="{{ max_len }}" data-page-size="{{ page_size }}">
+
+  <aside class="sidebar">
+    <div class="me">
+      <div class="avatar" id="myAvatar">{{ nickname[0] }}</div>
+      <div>
+        <div class="me-name">{{ nickname }}</div>
+        <div class="me-sub"><span class="dot" id="statusDot"></span><span id="statusText">已连接</span></div>
+      </div>
+    </div>
+
+    <div class="online-head">
+      <span>在线成员</span>
+      <span class="badge" id="onlineCount">0</span>
+    </div>
+    <ul class="online-list" id="onlineList"></ul>
+
+    <div class="side-foot">
+      <a href="{{ url_for('auth.logout') }}" class="btn btn-ghost btn-sm">退出登录</a>
+      <a href="/api/status" target="_blank" class="link-sm">运行状态</a>
+    </div>
+  </aside>
+
+  <main class="chat">
+    <header class="chat-head">
+      <div>
+        <h2>公共频道</h2>
+        <p class="chat-sub" id="chatSub">热窗口 <b id="hotTotal">0</b> / 200 条</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-ghost btn-sm" id="btnHistory">加载更早消息</button>
+      </div>
+    </header>
+
+    <div class="banner" id="degradedBanner" {% if not degraded %}hidden{% endif %}>
+      <b>降级模式</b>：持久层（MySQL）不可用 —— 收发消息正常，历史消息暂不可查。恢复后会自动补写。
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="loading">正在加载最近消息…</div>
+    </div>
+
+    <div class="composer">
+      <textarea id="input" rows="1" maxlength="{{ max_len }}"
+                placeholder="说点什么…（Enter 发送，Shift+Enter 换行）"></textarea>
+      <div class="composer-right">
+        <span class="counter" id="counter">0/{{ max_len }}</span>
+        <button class="btn btn-primary" id="btnSend">发送</button>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}

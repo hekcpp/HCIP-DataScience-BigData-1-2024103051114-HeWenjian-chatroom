@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}出错了{% endblock %}
+{% block body_class %}page-error{% endblock %}
+{% block content %}
+<div class="error-wrap">
+  <div class="error-card">
+    <div class="error-code">!</div>
+    <h1>{{ message }}</h1>
+    <p>如果是 Redis 没启动，先运行 <code>D:\NoSQL\redis\redis-server.exe</code>；<br>
+       如果是 MySQL 没启动，检查服务 <code>MySQL80</code>。</p>
+    <a class="btn btn-primary" href="/">返回首页</a>
+  </div>
+</div>
+{% endblock %}

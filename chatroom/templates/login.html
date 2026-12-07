@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}进入聊天室 · Redis 聊天室{% endblock %}
+{% block body_class %}page-login{% endblock %}
+
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-mark">R</div>
+      <div>
+        <h1>Redis 实时聊天室</h1>
+        <p class="brand-sub">MySQL 8.0 持久层 · Redis 5.0 实时层</p>
+      </div>
+    </div>
+
+    <form method="post" action="{{ url_for('auth.login') }}" class="login-form" id="loginForm">
+      <label for="nickname">昵称</label>
+      <input id="nickname" name="nickname" type="text" maxlength="32" autocomplete="off"
+             placeholder="1~32 个字符，回车进入" value="{{ nickname }}" autofocus>
+      <div class="hint">昵称即账号，同一昵称同一时间只能在一个窗口使用。</div>
+
+      {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+      {% endif %}
+
+      {% if occupied %}
+      <button type="submit" name="takeover" value="1" class="btn btn-ghost">顶号登录（踢掉旧窗口）</button>
+      {% endif %}
+
+      <button type="submit" class="btn btn-primary">进入聊天室</button>
+    </form>
+
+    <div class="login-foot">
+      <span>架构：分层单体 + 旁路缓存 + 热冷分层</span>
+    </div>
+  </div>
+
+  <div class="login-aside">
+    <h2>这一版做了什么</h2>
+    <ul>
+      <li><b>热</b>：最近 200 条消息、在线集合、会话令牌、去重标记全省在 Redis 内存里</li>
+      <li><b>冷</b>：账号、历史消息、登录审计落在 MySQL，是唯一的持久事实</li>
+      <li><b>异步</b>：发送只写 Redis，后台每 0.5 秒批量落库，<code>msg_id</code> 唯一索引保证幂等</li>
+      <li><b>可恢复</b>：<code>scripts/rebuild_redis.py</code> 能从 MySQL 重建昵称集合与热窗口，差异为 0</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

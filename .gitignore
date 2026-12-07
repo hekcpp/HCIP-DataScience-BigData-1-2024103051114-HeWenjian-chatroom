@@ -1,0 +1,33 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ---- 环境/密钥 ----
+.env
+*.local
+
+# ---- IDE ----
+.idea/
+.vscode/
+*.iml
+.history/
+
+# ---- 运行时产物 ----
+*.log
+logs/
+data/
+*.rdb
+*.aof
+dump.rdb
+
+# ---- 测试输出（保留，作为验收证据）----
+!test_output/
+
+# ---- 系统 ----
+Thumbs.db
+.DS_Store
+desktop.ini

@@ -141,3 +141,13 @@ CHAT_PORT
 **Q：`DROP DATABASE` 卡住不动？**
 连接池如果是 `autocommit=False`，一条只读 `SELECT` 也会留下未结束的事务、持有元数据锁。
 本项目连接池默认 `autocommit=True`，需要原子性的批量写才显式 `begin/commit`。
+
+**Q：Redis 从别的地方启动后，数据像是全丢了？**
+`redis.windows.conf` 里 `dir` 原来是 `./`，快照文件 `dump.rdb` 会落在**启动时所在的目录**。
+换个目录启动 redis-server，它在那里找不到 `dump.rdb`，就以空数据启动 —— 看起来就像数据丢了。
+本项目已把它改成绝对路径 `dir D:/NoSQL/redis`，从哪个目录启动都读同一份快照。
+如果你重新装了 Redis，记得先检查这一行。
+
+**Q：`/status` 和 `/api/status` 有什么区别？**
+`/status` 是给人看的页面（三张卡片，每 2 秒自动刷新）；`/api/status` 是原始 JSON，给脚本和 curl 用。
+聊天室侧栏那个「运行状态」链接现在指向 `/status`，直接点开不会再看到一堆裸 JSON。

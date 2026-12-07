@@ -1,9 +1,9 @@
 {
-  "flushed": true,
+  "flushed": false,
   "before": {
     "hot_len": 200,
-    "online": 31,
-    "nicknames": 44,
+    "online": 1,
+    "nicknames": 5,
     "backlog": {
       "pending": 0,
       "processing": 0,
@@ -12,8 +12,8 @@
   },
   "after": {
     "hot_len": 200,
-    "online": 0,
-    "nicknames": 44,
+    "online": 1,
+    "nicknames": 6,
     "backlog": {
       "pending": 0,
       "processing": 0,

@@ -185,6 +185,15 @@ def api_ping():
 # ---------------------------------------------------------------------------
 # 运维/答辩用：一眼看清两库状态
 # ---------------------------------------------------------------------------
+@bp.route("/status")
+def status_page():
+    """给人看的状态页。原始 JSON 留在 /api/status，给脚本和 curl 用。"""
+    data, _ = _require_login()
+    if not data:
+        return redirect(url_for("auth.login"))
+    return render_template("status.html", nickname=data["nickname"])
+
+
 @bp.route("/api/status")
 def api_status():
     rt = core.rt()

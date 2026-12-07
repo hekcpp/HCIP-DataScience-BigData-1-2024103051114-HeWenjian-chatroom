@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}运行状态 · Redis 聊天室{% endblock %}
+{% block body_class %}page-status{% endblock %}
+
+{% block content %}
+<div class="status-wrap">
+  <header class="status-head">
+    <div>
+      <h1>运行状态</h1>
+      <p class="status-sub">每 2 秒刷新一次 · 当前登录 {{ nickname }}</p>
+    </div>
+    <div class="status-actions">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('room.room') }}">回到聊天室</a>
+      <a class="btn btn-ghost btn-sm" href="/api/status" target="_blank">原始 JSON</a>
+    </div>
+  </header>
+
+  <section class="status-grid">
+    <div class="card" id="card-redis">
+      <div class="card-title">Redis 热区</div>
+      <div class="kv">
+        <div class="row"><span>热窗口消息</span><b id="s-hot">—</b></div>
+        <div class="row"><span>在线人数</span><b id="s-online">—</b></div>
+        <div class="row"><span>昵称集合</span><b id="s-nick">—</b></div>
+        <div class="row"><span>归档待写</span><b id="s-pending">—</b></div>
+        <div class="row"><span>处理中</span><b id="s-processing">—</b></div>
+        <div class="row"><span>账号待补写</span><b id="s-accpend">—</b></div>
+      </div>
+    </div>
+
+    <div class="card" id="card-mysql">
+      <div class="card-title">MySQL 冷区 <span class="pill" id="mysql-pill">检测中</span></div>
+      <div class="kv">
+        <div class="row"><span>账号</span><b id="s-account">—</b></div>
+        <div class="row"><span>消息</span><b id="s-message">—</b></div>
+        <div class="row"><span>审计</span><b id="s-audit">—</b></div>
+        <div class="row"><span>连接池空闲</span><b id="s-idle">—</b></div>
+      </div>
+    </div>
+
+    <div class="card" id="card-arch">
+      <div class="card-title">归档链路</div>
+      <div class="kv">
+        <div class="row"><span>已归档总数</span><b id="s-archived">—</b></div>
+        <div class="row"><span>失败批次</span><b id="s-failed">—</b></div>
+        <div class="row"><span>落地时延 P50</span><b id="s-p50">—</b></div>
+        <div class="row"><span>落地时延 P95</span><b id="s-p95">—</b></div>
+        <div class="row"><span>最近错误</span><b id="s-err">—</b></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="status-note">
+    说明：本页读的是 <code>/api/status</code>。热窗口固定 200 条是设计值（超出的只在 MySQL）；
+    落地时延是「消息发送到写入 MySQL」的耗时，正常在 0.5 秒内。
+  </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  function set(id, v) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = (v === null || v === undefined) ? '—' : v;
+  }
+
+  async function tick() {
+    try {
+      var r = await fetch('/api/status', { credentials: 'same-origin' });
+      if (r.status === 401) { window.location.href = '/login'; return; }
+      var d = await r.json();
+      var rd = d.redis || {}, bg = rd.backlog || {}, lag = d.archive_lag_ms || {}, ar = d.archiver || {};
+
+      set('s-hot', rd.hot_len);
+      set('s-online', rd.online);
+      set('s-nick', rd.nicknames);
+      set('s-pending', bg.pending);
+      set('s-processing', bg.processing);
+      set('s-accpend', bg.accounts);
+
+      var pill = document.getElementById('mysql-pill');
+      pill.textContent = d.mysql_healthy ? '正常' : '不可用 · 降级中';
+      pill.className = 'pill ' + (d.mysql_healthy ? 'ok' : 'bad');
+
+      var mc = d.mysql_counts || {};
+      set('s-account', mc.account);
+      set('s-message', mc.message);
+      set('s-audit', mc.audit);
+      set('s-idle', (d.mysql || {}).idle);
+
+      set('s-archived', ar.archived_total);
+      set('s-failed', ar.failed_batches);
+      set('s-p50', lag.count ? lag.p50 + ' ms' : '暂无样本');
+      set('s-p95', lag.count ? lag.p95 + ' ms' : '暂无样本');
+      set('s-err', ar.last_error || '无');
+    } catch (e) {
+      var pill = document.getElementById('mysql-pill');
+      if (pill) { pill.textContent = '连不上服务'; pill.className = 'pill bad'; }
+    }
+  }
+
+  tick();
+  setInterval(tick, 2000);
+})();
+</script>
+{% endblock %}

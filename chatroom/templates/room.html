@@ -22,7 +22,7 @@
 
     <div class="side-foot">
       <a href="{{ url_for('auth.logout') }}" class="btn btn-ghost btn-sm">退出登录</a>
-      <a href="/api/status" target="_blank" class="link-sm">运行状态</a>
+      <a href="{{ url_for('room.status_page') }}" class="link-sm">运行状态</a>
     </div>
   </aside>
 

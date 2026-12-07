@@ -2,9 +2,29 @@
 """全局配置。
 
 所有参数都可以用环境变量覆盖，方便换机器、换密码而不改代码。
+如果项目根目录存在 .env 文件，会先把它读进环境变量（只做 KEY=VALUE 的简单解析，
+不依赖 python-dotenv），这样 .env.example 就不是摆设。已存在的环境变量优先级更高。
 默认值对齐实训指导书的要求（热窗口 200 条、会话 30 分钟、去重 120 秒、离线 10 分钟）。
 """
 import os
+
+
+def _load_dotenv():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, val = line.partition("=")
+            key, val = key.strip(), val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+
+
+_load_dotenv()
 
 
 def _env(key, default, cast=str):

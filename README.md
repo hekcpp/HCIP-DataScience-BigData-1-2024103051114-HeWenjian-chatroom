@@ -25,13 +25,16 @@
 
 ## 2. 目录结构
 
+> 源码目录为 `chatroom/`（对应指导书要求的 `src/`），下文按层拆成 `views / services / storage` 三个子包。
+
 ```
 redis-chatroom/
 ├─ app.py                     入口：启动前自检 Redis / MySQL，连不上直接报原因
 ├─ config.py                  全部参数走环境变量，默认值对齐指导书
+├─ .env.example               环境变量占位清单（复制为 .env 后填值，.env 不入库）
 ├─ requirements.txt
 ├─ run.bat                    一键启动（先拉起 redis-server，再起 Flask）
-├─ chatroom/
+├─ chatroom/                  ← 源码目录（等价于 src/）
 │  ├─ webapp.py               应用工厂、蓝本注册、503/404/500 处理
 │  ├─ core.py                 服务容器（懒加载单例）
 │  ├─ views/                  ← 视图层：只渲染、只读 Cookie、只校验表单
@@ -82,12 +85,16 @@ python -m venv .venv
 
 浏览器打开 <http://127.0.0.1:5000>，输昵称就能聊。Windows 上直接双击 `run.bat` 也行。
 
-连接参数全部可用环境变量覆盖（换机器不用改代码）：
+**连接参数怎么改**：复制一份 `.env.example` 为 `.env` 再改值即可，程序启动时会自动读取
+（`config.py` 里的 `_load_dotenv`，不依赖 python-dotenv）。`.env` 已被 `.gitignore` 忽略；
+也可以不用 `.env`，直接设系统环境变量。全部可用变量：
 
 ```
+CHAT_SECRET_KEY / CHAT_PORT
+CHAT_REDIS_HOST / CHAT_REDIS_PORT / CHAT_REDIS_DB / CHAT_REDIS_PASSWORD / CHAT_REDIS_MAX_CONN
 CHAT_MYSQL_HOST / CHAT_MYSQL_PORT / CHAT_MYSQL_USER / CHAT_MYSQL_PASSWORD / CHAT_MYSQL_DB
-CHAT_REDIS_HOST / CHAT_REDIS_PORT / CHAT_REDIS_DB / CHAT_REDIS_PASSWORD
-CHAT_PORT
+CHAT_MYSQL_POOL / CHAT_MYSQL_TIMEOUT
+CHAT_ARCHIVE_INTERVAL / CHAT_ARCHIVE_BATCH
 ```
 
 ## 4. 验收怎么跑
@@ -105,7 +112,37 @@ CHAT_PORT
 
 各脚本会把结果写进 `test_output/*.json`，`docs/测试记录.md` 里是这次的实测数据。
 
-## 5. 三个值得讲的设计点
+## 5. 验收对照表
+
+逐条对应指导书 6.1 / 6.2 的判据。原始结果在 `test_output/*.json`，实测明细见 `docs/测试记录.md`。
+
+| 编号 | 要求 | 验收判据 | 实测结果 | 证据 |
+|---|---|---|---|---|
+| F1 | 昵称登录：1~32 字符，重复昵称拒绝 | 并发 10 次同一昵称仅 1 次成功 | 10 轮全部 1 成功 / 9 被拒 | `test_concurrency.json` A 组 |
+| F2 | 会话保持：30 分钟无操作重新登录 | 删令牌后访问跳回登录页 | 有令牌 200，删令牌 302 | `verify_all.json` F2 |
+| F3 | 消息展示：进入显示最近 20 条 | 造 30 条后检查首屏 | 返回 20 条，字段完整 | `verify_all.json` F3 |
+| F4 | 发送与限流：≤500 字，120 秒重复被拒并提示秒数 | 重复发送第二次被拒 | 200 → 429，剩余 120 秒 | `verify_all.json` F4 |
+| F5 | 在线用户：人数与列表，登出消失，10 分钟无操作离线 | 双窗口验证进出与超时清理 | 2 人 → 登出后 1 人 | `verify_all.json` F5 |
+| F6 | 历史翻页：每页 20 条，到最早一页有提示 | 连翻 3 页不重不漏 | 60 条，重复 0 条 | `verify_all.json` F6 |
+| F7 | 容量控制：热窗口 ≤200 条 | 发 300 条后窗口不超过 200 | 窗口 200 条，历史可查 | `verify_all.json` F7 |
+| N1 | 并发正确性：昵称唯一、限流准确 | 10 线程 × 10 轮 | 三项实验全部 PASS | `test_concurrency.json` |
+| N2 | 响应时间：发送 P95 ≤100ms 且不随历史量增长 | 累计 1000 条后复测对比 | P95 25.3ms；前后 100 条 23.3 / 26.2ms | `test_latency.json` |
+| N3 | 落地时延：发送到进入 MySQL ≤3 秒 | 对账查询记录时延 | P95 490ms | `test_latency.json` |
+| N4 | 可恢复性：清空 Redis 后脚本重建，差异为 0 | 重建脚本加对账输出 | 昵称 44/44、热窗口 200/200，差异 0 | `rebuild.json` / `reconcile.json` |
+| A1 | 视图层不得出现存储客户端调用 | 静态检查 | PASS | `check_layering.py` 输出 |
+
+一键复现：
+
+```bash
+python scripts/verify_all.py          # F1~F7
+python scripts/test_concurrency.py    # N1
+python scripts/test_latency.py 1000   # N2 / N3
+python scripts/reconcile.py           # 两库对账
+python scripts/rebuild_redis.py --flush  # N4
+python scripts/check_layering.py      # A1
+```
+
+## 6. 三个值得讲的设计点
 
 **① 一切「判断 + 写入」都是单条命令**
 
@@ -126,7 +163,43 @@ CHAT_PORT
 缓存未命中时，从 MySQL 取最近 200 条回填，**不做全量回灌**。
 否则一次冷启动就会把整段历史塞进内存，热冷分层直接失效。
 
-## 6. 常见问题
+## 7. Trae 使用说明
+
+本项目全程在 Trae（AI IDE）中完成，Trae 在本项目里承担四件事：
+
+**① 打开工程**
+`文件 → 打开文件夹` 选本仓库根目录（或命令行 `trae <仓库路径>`）。左侧资源管理器可直接看到
+`chatroom/`（源码）、`sql/`、`scripts/`、`docs/` 四块。
+
+**② 内置终端跑服务与验收**
+按 `` Ctrl+` `` 打开终端，PowerShell 下用虚拟环境解释器，不要依赖全局 Python：
+
+```powershell
+.\.venv\Scripts\python.exe app.py                  # 起服务
+.\.venv\Scripts\python.exe scripts\verify_all.py   # 另一个终端跑验收
+```
+
+Redis 与 MySQL 需要先在服务里跑起来；Redis 便携版可用
+`Start-Process -WindowStyle Minimized "D:\NoSQL\redis\redis-server.exe" -ArgumentList "D:\NoSQL\redis\redis.windows.conf"`。
+
+**③ 源代码管理面板提交**
+`Ctrl+Shift+G` 打开源代码管理，改动按模块分开提交，提交信息统一带前缀
+（`feat:` / `fix:` / `docs:` / `test:` / `chore:`），本仓库共 12 次提交，
+按「工程骨架 → 建表脚本 → 存储层 → 服务层 → 视图层 → 前端 → 验收脚本 → 文档」推进。
+
+**④ 推送**
+认证用 GitHub 个人访问令牌（PAT），**令牌只在本机使用，不写进仓库、不写进 `.git/config`**：
+
+```powershell
+git remote add origin https://github.com/<用户名>/<仓库名>.git
+git push -u origin main
+```
+
+**AI 用在哪些地方**：表结构与索引设计、Redis 命令原子性方案对比、归档可靠队列的写法、
+验收脚本与对账脚本的生成。关键判断与验证由本人完成——单条命令替换「先读后写」的取舍、
+热窗口只回填 200 条的边界、以及连接池悬挂事务与降级期账号缺口两个问题的定位修复。
+
+## 8. 常见问题
 
 **Q：Redis 没启动会怎样？**
 页面 503，提示先运行 `D:\NoSQL\redis\redis-server.exe`。实时层没了，聊天室没有可降级的形态。
